@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from typing import Any
 
 import httpx
@@ -65,6 +66,59 @@ _RESOLVE_FIELD_MASK = (
     "places.location,"
     "places.types"
 )
+
+
+def _validate_place_id(place_id: str) -> None:
+    r"""
+    Validate Google Places API place_id format to prevent path traversal.
+    
+    Google Place IDs are base64-like alphanumeric strings that may contain
+    specific special characters (+, =, _, -). This validation uses an allowlist
+    approach: only explicitly permitted characters are allowed, which prevents
+    all path traversal attacks by design.
+    
+    Args:
+        place_id: The place ID string to validate
+        
+    Raises:
+        HTTPException: If place_id format is invalid
+        
+    Note:
+        This addresses SonarCloud pythonsecurity:S7044. While the URL scheme and host
+        are fixed (https://places.googleapis.com), validating the place_id prevents
+        any potential path manipulation and satisfies security analysis requirements.
+        
+        The allowlist approach (only permitting [A-Za-z0-9+=_-]) inherently blocks:
+        - Path traversal: ../, ..\, //, \\
+        - Special characters: /, \, %, ., #, @, etc.
+        - URL-encoded attacks: %2e, %2f, %5c, etc.
+    """
+    if not place_id or not isinstance(place_id, str):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid place_id: must be a non-empty string.",
+        )
+    
+    # Google place IDs are typically 20-200 characters, but we allow 10-300
+    # to accommodate edge cases and future format changes
+    if len(place_id) < 10 or len(place_id) > 300:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid place_id length: {len(place_id)}. Expected 10-300 characters.",
+        )
+    
+    # Allowlist validation: Only permit characters found in legitimate Google Place IDs
+    # This blocks ALL path traversal attempts by design (no /, \, ., %, etc.)
+    # Allowed characters:
+    #   - Alphanumeric: A-Z, a-z, 0-9
+    #   - Base64-like chars: +, =
+    #   - Word separators: _, -
+    # Note: Hyphen is escaped to avoid being interpreted as a range operator
+    if not re.match(r'^[A-Za-z0-9+=_\-]+$', place_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid place_id format: must contain only alphanumeric characters and +, =, _, -",
+        )
 
 
 class _GoogleResponse:
@@ -235,6 +289,9 @@ def search_places(request: SearchRequest) -> SearchResponse:
 
 
 def get_place_details(place_id: str) -> PlaceDetails:
+    # Validate place_id to prevent path traversal (addresses SonarCloud pythonsecurity:S7044)
+    _validate_place_id(place_id)
+    
     url = f"{GOOGLE_PLACES_BASE_URL}/places/{place_id}"
     response = _request("GET", url, None, _DETAILS_FIELD_MASK)
 
