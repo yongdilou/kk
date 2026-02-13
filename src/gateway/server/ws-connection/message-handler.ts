@@ -878,6 +878,7 @@ export function attachGatewayWsMessageHandler(params: {
           connId,
           presenceKey,
           clientIp: reportedClientIp,
+          deviceToken: deviceToken?.token,
         };
         setClient(nextClient);
         setHandshakeState("connected");

@@ -92,7 +92,7 @@ function requireConfigBaseHash(
 }
 
 export const configHandlers: GatewayRequestHandlers = {
-  "config.get": async ({ params, respond }) => {
+  "config.get": async ({ params, respond, client }) => {
     if (!validateConfigGetParams(params)) {
       respond(
         false,
@@ -105,7 +105,12 @@ export const configHandlers: GatewayRequestHandlers = {
       return;
     }
     const snapshot = await readConfigFileSnapshot();
-    respond(true, redactConfigSnapshot(snapshot), undefined);
+    const includeSecrets = Boolean((params as { includeSecrets?: boolean }).includeSecrets);
+
+    // Only allow authorized clients (device paired) to retrieve secrets
+    const shouldRedact = !includeSecrets || !client?.deviceToken;
+
+    respond(true, shouldRedact ? redactConfigSnapshot(snapshot) : snapshot, undefined);
   },
   "config.schema": ({ params, respond }) => {
     if (!validateConfigSchemaParams(params)) {
