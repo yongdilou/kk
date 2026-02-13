@@ -11,6 +11,7 @@ Docs: https://docs.openclaw.ai
 - Telegram: render blockquotes as native `<blockquote>` tags instead of stripping them. (#14608)
 - Discord: add role-based allowlists and role-based agent routing. (#10650) Thanks @Minidoracat.
 - Config: avoid redacting `maxTokens`-like fields during config snapshot redaction, preventing round-trip validation failures in `/config`. (#14006) Thanks @constansino.
+- Config: support per-agent compaction overrides via `agents.list[].compaction`. (#14446)
 
 ### Breaking
 
