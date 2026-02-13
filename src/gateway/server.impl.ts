@@ -45,6 +45,7 @@ import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
 import { runOnboardingWizard } from "../wizard/onboarding.js";
 import { startGatewayConfigReloader } from "./config-reload.js";
 import { ExecApprovalManager } from "./exec-approval-manager.js";
+import { applyHardenedConfigOverrides } from "./harden-config.js";
 import { NodeRegistry } from "./node-registry.js";
 import { createChannelManager } from "./server-channels.js";
 import { createAgentEventHandler } from "./server-chat.js";
@@ -151,6 +152,13 @@ export type GatewayServerOptions = {
     runtime: import("../runtime.js").RuntimeEnv,
     prompter: import("../wizard/prompts.js").WizardPrompter,
   ) => Promise<void>;
+  /**
+   * Apply security-hardened defaults:
+   * - Force TLS enabled
+   * - Disable dangerous Control UI overrides
+   * - Enforce stricter default tool restrictions
+   */
+  harden?: boolean;
 };
 
 export async function startGatewayServer(
@@ -218,7 +226,14 @@ export async function startGatewayServer(
     }
   }
 
-  const cfgAtStart = loadConfig();
+  let cfgAtStart = loadConfig();
+
+  // Apply security hardening overrides when hardenMode is active
+  if (opts.harden) {
+    log.info("harden: applying security-hardened configuration overrides");
+    cfgAtStart = applyHardenedConfigOverrides(cfgAtStart, log);
+  }
+
   const diagnosticsEnabled = isDiagnosticsEnabled(cfgAtStart);
   if (diagnosticsEnabled) {
     startDiagnosticHeartbeat();
@@ -254,6 +269,7 @@ export async function startGatewayServer(
     openResponsesEnabled: opts.openResponsesEnabled,
     auth: opts.auth,
     tailscale: opts.tailscale,
+    harden: opts.harden,
   });
   const {
     bindHost,
@@ -266,6 +282,7 @@ export async function startGatewayServer(
     resolvedAuth,
     tailscaleConfig,
     tailscaleMode,
+    hardenMode,
   } = runtimeConfig;
   let hooksConfig = runtimeConfig.hooksConfig;
   const canvasHostEnabled = runtimeConfig.canvasHostEnabled;
@@ -536,6 +553,7 @@ export async function startGatewayServer(
     tlsEnabled: gatewayTls.enabled,
     log,
     isNixMode,
+    hardenMode,
   });
   scheduleGatewayUpdateCheck({ cfg: cfgAtStart, log, isNixMode });
   const tailscaleCleanup = await startGatewayTailscaleExposure({
@@ -593,6 +611,8 @@ export async function startGatewayServer(
     logChannels,
     logCron,
     logReload,
+    hardenMode,
+    logHarden: hardenMode ? log : undefined,
   });
 
   const configReloader = startGatewayConfigReloader({
