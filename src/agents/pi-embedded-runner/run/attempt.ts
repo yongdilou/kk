@@ -529,6 +529,7 @@ export async function runEmbeddedAttempt(
         params.provider,
         params.modelId,
         params.streamParams,
+        params.thinkLevel,
       );
 
       if (cacheTrace) {

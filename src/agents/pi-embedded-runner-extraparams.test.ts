@@ -91,4 +91,131 @@ describe("applyExtraParamsToAgent", () => {
       "X-Custom": "1",
     });
   });
+
+  it("maps think level to OpenRouter reasoning.effort payload", () => {
+    const payloads: unknown[] = [];
+    const baseStreamFn: StreamFn = (_model, _context, options) => {
+      options?.onPayload?.({ model: "openrouter/auto", messages: [] });
+      return new AssistantMessageEventStream();
+    };
+    const agent = { streamFn: baseStreamFn };
+
+    applyExtraParamsToAgent(agent, undefined, "openrouter", "openrouter/auto", undefined, "high");
+
+    const model = {
+      api: "openai-completions",
+      provider: "openrouter",
+      id: "openrouter/auto",
+    } as Model<"openai-completions">;
+    const context: Context = { messages: [] };
+
+    void agent.streamFn?.(model, context, {
+      onPayload: (payload) => payloads.push(payload),
+    });
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      reasoning: {
+        effort: "high",
+      },
+    });
+  });
+
+  it("maps think off to OpenRouter reasoning.effort none", () => {
+    const payloads: unknown[] = [];
+    const baseStreamFn: StreamFn = (_model, _context, options) => {
+      options?.onPayload?.({ model: "openrouter/auto", messages: [] });
+      return new AssistantMessageEventStream();
+    };
+    const agent = { streamFn: baseStreamFn };
+
+    applyExtraParamsToAgent(agent, undefined, "openrouter", "openrouter/auto", undefined, "off");
+
+    const model = {
+      api: "openai-completions",
+      provider: "openrouter",
+      id: "openrouter/auto",
+    } as Model<"openai-completions">;
+    const context: Context = { messages: [] };
+
+    void agent.streamFn?.(model, context, {
+      onPayload: (payload) => payloads.push(payload),
+    });
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      reasoning: {
+        effort: "none",
+      },
+    });
+  });
+
+  it("does not overwrite existing reasoning.max_tokens", () => {
+    const payloads: unknown[] = [];
+    const baseStreamFn: StreamFn = (_model, _context, options) => {
+      options?.onPayload?.({
+        model: "openrouter/auto",
+        messages: [],
+        reasoning: { max_tokens: 2048, exclude: true },
+      });
+      return new AssistantMessageEventStream();
+    };
+    const agent = { streamFn: baseStreamFn };
+
+    applyExtraParamsToAgent(agent, undefined, "openrouter", "openrouter/auto", undefined, "high");
+
+    const model = {
+      api: "openai-completions",
+      provider: "openrouter",
+      id: "openrouter/auto",
+    } as Model<"openai-completions">;
+    const context: Context = { messages: [] };
+
+    void agent.streamFn?.(model, context, {
+      onPayload: (payload) => payloads.push(payload),
+    });
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      reasoning: {
+        max_tokens: 2048,
+        exclude: true,
+      },
+    });
+    expect((payloads[0] as { reasoning?: { effort?: unknown } }).reasoning?.effort).toBeUndefined();
+  });
+
+  it("does not overwrite existing reasoning.effort", () => {
+    const payloads: unknown[] = [];
+    const baseStreamFn: StreamFn = (_model, _context, options) => {
+      options?.onPayload?.({
+        model: "openrouter/auto",
+        messages: [],
+        reasoning: { effort: "minimal", exclude: true },
+      });
+      return new AssistantMessageEventStream();
+    };
+    const agent = { streamFn: baseStreamFn };
+
+    applyExtraParamsToAgent(agent, undefined, "openrouter", "openrouter/auto", undefined, "xhigh");
+
+    const model = {
+      api: "openai-completions",
+      provider: "openrouter",
+      id: "openrouter/auto",
+    } as Model<"openai-completions">;
+    const context: Context = { messages: [] };
+
+    void agent.streamFn?.(model, context, {
+      onPayload: (payload) => payloads.push(payload),
+    });
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      reasoning: {
+        effort: "minimal",
+        exclude: true,
+      },
+    });
+  });
 });
