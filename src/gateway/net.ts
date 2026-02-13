@@ -44,6 +44,48 @@ export function isLoopbackAddress(ip: string | undefined): boolean {
   return false;
 }
 
+/**
+ * Returns true if the IP belongs to a private or loopback network range.
+ * Private ranges: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7, plus loopback.
+ */
+export function isPrivateOrLoopbackAddress(ip: string | undefined): boolean {
+  if (!ip) {
+    return false;
+  }
+  if (isLoopbackAddress(ip)) {
+    return true;
+  }
+  const normalized = normalizeIPv4MappedAddress(ip.trim().toLowerCase());
+  if (!net.isIP(normalized)) {
+    return false;
+  }
+  // RFC1918 IPv4 private ranges
+  if (normalized.startsWith("10.")) {
+    return true;
+  }
+  if (normalized.startsWith("192.168.")) {
+    return true;
+  }
+  if (normalized.startsWith("172.")) {
+    const second = parseInt(normalized.split(".")[1] ?? "", 10);
+    if (!Number.isNaN(second) && second >= 16 && second <= 31) {
+      return true;
+    }
+  }
+  // IPv6 unique local addresses (fc00::/7)
+  if (normalized.startsWith("fc") || normalized.startsWith("fd")) {
+    return true;
+  }
+  // Link-local IPv4 (169.254.0.0/16) and IPv6 (fe80::/10 covers fe8x-febx)
+  if (normalized.startsWith("169.254.")) {
+    return true;
+  }
+  if (/^fe[89ab]/.test(normalized)) {
+    return true;
+  }
+  return false;
+}
+
 function normalizeIPv4MappedAddress(ip: string): string {
   if (ip.startsWith("::ffff:")) {
     return ip.slice("::ffff:".length);
