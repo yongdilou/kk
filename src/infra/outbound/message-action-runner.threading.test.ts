@@ -131,7 +131,7 @@ describe("runMessageAction threading auto-injection", () => {
     expect(call?.ctx?.mirror?.sessionKey).toBe("agent:main:slack:channel:c123:thread:333.444");
   });
 
-  it("auto-injects telegram threadId from toolContext when omitted", async () => {
+  it("does not auto-inject telegram threadId for direct-message chats", async () => {
     mocks.executeSendAction.mockResolvedValue({
       handledBy: "plugin",
       payload: {},
@@ -147,6 +147,60 @@ describe("runMessageAction threading auto-injection", () => {
       },
       toolContext: {
         currentChannelId: "telegram:123",
+        currentThreadTs: "42",
+      },
+      agentId: "main",
+    });
+
+    const call = mocks.executeSendAction.mock.calls[0]?.[0] as {
+      ctx?: { params?: Record<string, unknown> };
+    };
+    expect(call?.ctx?.params?.threadId).toBeUndefined();
+  });
+
+  it("auto-injects telegram threadId for forum/topic group chats", async () => {
+    mocks.executeSendAction.mockResolvedValue({
+      handledBy: "plugin",
+      payload: {},
+    });
+
+    await runMessageAction({
+      cfg: telegramConfig,
+      action: "send",
+      params: {
+        channel: "telegram",
+        target: "telegram:group:-100123",
+        message: "hi",
+      },
+      toolContext: {
+        currentChannelId: "telegram:group:-100123",
+        currentThreadTs: "42",
+      },
+      agentId: "main",
+    });
+
+    const call = mocks.executeSendAction.mock.calls[0]?.[0] as {
+      ctx?: { params?: Record<string, unknown> };
+    };
+    expect(call?.ctx?.params?.threadId).toBe("42");
+  });
+
+  it("auto-injects telegram threadId for @username/unknown chat targets", async () => {
+    mocks.executeSendAction.mockResolvedValue({
+      handledBy: "plugin",
+      payload: {},
+    });
+
+    await runMessageAction({
+      cfg: telegramConfig,
+      action: "send",
+      params: {
+        channel: "telegram",
+        target: "telegram:@mychannel",
+        message: "hi",
+      },
+      toolContext: {
+        currentChannelId: "telegram:@mychannel",
         currentThreadTs: "42",
       },
       agentId: "main",
@@ -185,7 +239,7 @@ describe("runMessageAction threading auto-injection", () => {
     expect(call?.ctx?.params?.threadId).toBeUndefined();
   });
 
-  it("matches telegram target with internal prefix variations", async () => {
+  it("matches telegram target with internal prefix variations for group chats", async () => {
     mocks.executeSendAction.mockResolvedValue({
       handledBy: "plugin",
       payload: {},
@@ -196,11 +250,11 @@ describe("runMessageAction threading auto-injection", () => {
       action: "send",
       params: {
         channel: "telegram",
-        target: "telegram:group:123",
+        target: "telegram:group:-100123",
         message: "hi",
       },
       toolContext: {
-        currentChannelId: "telegram:123",
+        currentChannelId: "telegram:-100123",
         currentThreadTs: "42",
       },
       agentId: "main",

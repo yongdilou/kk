@@ -20,6 +20,7 @@ import { parseReplyDirectives } from "../../auto-reply/reply/reply-directives.js
 import { dispatchChannelMessageAction } from "../../channels/plugins/message-actions.js";
 import { extensionForMime } from "../../media/mime.js";
 import { parseSlackTarget } from "../../slack/targets.js";
+import { resolveTelegramTargetChatType } from "../../telegram/inline-buttons.js";
 import { parseTelegramTarget } from "../../telegram/targets.js";
 import {
   isDeliverableMessageChannel,
@@ -270,6 +271,14 @@ function resolveTelegramAutoThreadId(params: {
   const parsedTo = parseTelegramTarget(params.to);
   const parsedChannel = parseTelegramTarget(context.currentChannelId);
   if (parsedTo.chatId.toLowerCase() !== parsedChannel.chatId.toLowerCase()) {
+    return undefined;
+  }
+  // Only block auto-injection when we are certain a chat is a DM.
+  // Unknown forms (e.g. @usernames/links) are typically groups/channels and
+  // should remain eligible for topic routing.
+  const targetChatType = resolveTelegramTargetChatType(params.to);
+  const sourceChatType = resolveTelegramTargetChatType(context.currentChannelId);
+  if (targetChatType === "direct" || sourceChatType === "direct") {
     return undefined;
   }
   return context.currentThreadTs;
